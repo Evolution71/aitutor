@@ -1,0 +1,54 @@
+/* Core Theme Engine */
+:root {
+    --bg: #ffffff;
+    --card-bg: #f8fafc;
+    --text: #1e293b;
+    --accent: #3b82f6;
+    --border: 1px solid rgba(0,0,0,0.1);
+    --radius: 1rem;
+    --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+/* 1. Bento (Modern/Clean) */
+[data-theme="bento"] { --bg: #f1f5f9; --card-bg: #ffffff; --radius: 1.5rem; }
+
+/* 2. Glassmorphism (Premium) */
+[data-theme="glass"] { 
+    --bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+    --card-bg: rgba(255, 255, 255, 0.15); 
+    --text: #ffffff; 
+    --border: 1px solid rgba(255,255,255,0.2);
+}
+[data-theme="glass"] .card { backdrop-filter: blur(12px); }
+
+/* 3. Neubrutalism (High Energy) */
+[data-theme="brutal"] { 
+    --bg: #facc15; --card-bg: #ffffff; --text: #000; 
+    --border: 4px solid #000; --radius: 0; 
+    --shadow: 8px 8px 0px #000; 
+}
+
+/* 4. Dark Mode (Tech) */
+[data-theme="dark"] { --bg: #0f172a; --card-bg: #1e293b; --text: #f1f5f9; --border: 1px solid #334155; }
+
+/* 5. Zen (Minimalist) */
+[data-theme="zen"] { --bg: #fafaf9; --card-bg: #f5f5f4; --text: #44403c; --radius: 3rem; }
+
+/* 6. Retro (Terminal/Matrix) */
+[data-theme="retro"] { --bg: #000; --card-bg: #000; --text: #22c55e; --border: 1px solid #22c55e; --radius: 0; }
+
+/* 7. Paper (Sketch/Notebook) */
+[data-theme="paper"] { --bg: #e5e5e5; --card-bg: #fffef2; --text: #2b2b2b; --border: 1px solid #d1d1d1; --shadow: 2px 2px 10px rgba(0,0,0,0.05); }
+
+/* 8. Game (Cyberpunk) */
+[data-theme="game"] { --bg: #0d0221; --card-bg: #261447; --text: #ff0055; --border: 2px solid #ff0055; --shadow: 0 0 15px #ff0055; }
+
+/* 9. Liquid (Gradient/Soft) */
+[data-theme="liquid"] { --bg: #ff9a9e; --card-bg: rgba(255,255,255,0.7); --radius: 50% 50% 50% 50% / 12% 12% 88% 88%; }
+
+/* 10. Scroll (Antique/Old) */
+[data-theme="scroll"] { --bg: #2d241e; --card-bg: #f2e3c9; --text: #5d4037; --border: 2px solid #5d4037; }
+
+/* Global Styling using the variables */
+body { background: var(--bg); color: var(--text); min-height: 100vh; transition: all 0.4s ease; }
+.card { background: var(--card-bg); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
