@@ -1,6 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>AI Tutor - Gemini 3 Flash</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Tutor - Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/static/ai_tutor/themes.css">
+    <style>
+        .loading-spinner { border-top-color: #3498db; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
 </head>
+<body class="bg-gray-900 text-white font-sans min-h-screen">
+
+    <div class="max-w-4xl mx-auto py-12 px-4">
+        <h1 class="text-4xl font-bold text-center mb-8 text-blue-400">AI TUTOR DASHBOARD</h1>
+
+        <div class="bg-gray-800 p-8 rounded-xl shadow-2xl mb-10 border border-gray-700">
+            <h2 class="text-xl mb-4">Upload Lecture Audio</h2>
+            <form id="uploadForm" class="flex flex-col gap-4">
+                <input type="file" id="audioFile" accept="audio/*" required 
+                       class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
+                <button type="submit" id="submitBtn" class="bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-bold transition duration-200">
+                    START ANALYSIS
+                </button>
+            </form>
+            <div id="loading" class="hidden mt-4 flex items-center justify-center gap-3">
+                <div class="loading-spinner h-6 w-6 border-4 border-gray-300 rounded-full"></div>
+                <span>Analyzing audio... this may take 20-30 seconds.</span>
+            </div>
+        </div>
+
+        <div id="results" class="hidden space-y-8">
+            <div class="bg-blue-900/20 border border-blue-500/30 p-6 rounded-xl">
+                <h2 class="text-2xl font-bold mb-4 text-blue-300">Knowledge Gaps Identified</h2>
+                <ul id="gapsList" class="list-disc pl-6 space-y-2 text-gray-200"></ul>
+            </div>
+
+            <div class="bg-gray-800 p-8 rounded-xl border border-gray-700 shadow-xl">
+                <h2 class="text-2xl font-bold mb-6 text-green-400">Review Quiz</h2>
+                <div id="quizContainer" class="space-y-8"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('uploadForm');
+        const resultsDiv = document.getElementById('results');
+        const loadingDiv = document.getElementById('loading');
+        const submitBtn = document.getElementById('submitBtn');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Show loading, hide previous results
+            loadingDiv.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+            submitBtn.disabled = true;
+
+            const fileInput = document.getElementById('audioFile');
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/ai-tutor/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert("Error: " + data.details);
+                } else {
+                    displayResults(data);
+                }
+            } catch (err) {
+                alert("Upload failed. Check your connection.");
+            } finally {
+                loadingDiv.classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        });
+
+        function displayResults(data) {
+            // 1. Display Gaps
+            const gapsList = document.getElementById('gapsList');
+            gapsList.innerHTML = '';
+            data.knowledge_gaps.forEach(gap => {
+                const li = document.createElement('li');
+                li.textContent = gap;
+                gapsList.appendChild(li);
+            });
+
+            // 2. Display Quiz
+            const quizContainer = document.getElementById('quizContainer');
+            quizContainer.innerHTML = '';
+            data.quiz.forEach((q, idx) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "p-4 bg-gray-700/50 rounded-lg border border-gray-600";
+                qDiv.innerHTML = `
+                    <p class="font-bold mb-3 text-lg">${idx + 1}. ${q.question}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${q.options.map(opt => `
+                            <button class="text-left p-3 rounded bg-gray-800 hover:bg-gray-600 border border-gray-600 transition" onclick="checkAnswer(this, '${opt}', '${q.correct_answer}')">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                quizContainer.appendChild(qDiv);
+            });
+
+            resultsDiv.classList.remove('hidden');
+            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function checkAnswer(btn, selected, correct) {
+            if (selected === correct) {
+                btn.classList.replace('bg-gray-800', 'bg-green-600');
+                btn.classList.add('border-green-400');
+            } else {
+                btn.classList.replace('bg-gray-800', 'bg-red-600');
+                btn.classList.add('border-red-400');
+            }
+            // Disable other buttons in the same question
+            const parent = btn.parentElement;
+            [...parent.children].forEach(b => b.disabled = true);
+        }
+    </script>
+</body>
+</html>

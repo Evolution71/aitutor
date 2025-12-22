@@ -1,35 +1,41 @@
-import os
 import json
-from google import genai
-from google.genai import types
-from dotenv import load_dotenv
-
-load_dotenv()
+import google.generativeai as genai
 
 class AITutorEngine:
     def __init__(self):
-        # Gemini 3 Flash for maximum speed and performance
-        self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        # REPLACE WITH YOUR AI STUDIO KEY
+        self.api_key = "AIzaSy..." 
+        genai.configure(api_key=self.api_key)
+        print("--- Engine Initialized with Google Generative AI ---")
 
     def analyze_audio(self, audio_bytes, mime_type):
-        prompt = """
-        Act as an AI Tutor. Analyze this audio for:
-        1. Knowledge Gaps: What concepts did the user miss?
-        2. Quiz: Create a 5-question MC quiz based on these gaps.
-        3. Explanations: Provide a detailed explanation for each answer.
-        Return ONLY a JSON object:
-        {
-          "gaps": ["gap1", "gap2"],
-          "quiz": [{"q": "...", "options": [], "a": "...", "explanation": "..."}]
-        }
-        """
-        
-        response = self.client.models.generate_content(
-            model="gemini-3-flash",
-            contents=[
-                types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
-                prompt
-            ],
-            config=types.GenerateContentConfig(response_mime_type="application/json")
-        )
-        return json.loads(response.text)
+        try:
+            # We use 'gemini-1.5-flash' which is the standard production model
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            
+            audio_part = {
+                "mime_type": mime_type,
+                "data": audio_bytes
+            }
+            
+            prompt = """
+            Analyze this audio lecture and return a JSON object with:
+            1. "knowledge_gaps": list of strings.
+            2. "quiz": list of 5 questions with "question", "options", and "correct_answer".
+            """
+
+            # NO RequestOptions here to avoid the version error
+            response = model.generate_content([prompt, audio_part])
+            
+            # Helper to extract JSON if Gemini wraps it in markdown code blocks
+            text = response.text.strip()
+            if "```json" in text:
+                text = text.split("```json")[1].split("```")[0].strip()
+            elif "```" in text:
+                text = text.split("```")[1].strip()
+                
+            return json.loads(text)
+            
+        except Exception as e:
+            print(f"CRITICAL API ERROR: {str(e)}")
+            return {"error": "API Error", "details": str(e)}
