@@ -399,6 +399,110 @@ aitutor/
 
 ---
 
+## Recent Fixes (Dec 24, 2025)
+
+The following section documents fixes made on Dec 24, 2025 to improve startup robustness and prevent import-time crashes when MongoDB is not configured. Copy this entire section if you need to paste the report elsewhere.
+
+### Summary
+- Prevented import-time crash when MongoDB environment variable `MONGODB_URI` was missing.
+- Made `services/SherlockEDApi` import/startup robust when running the backend script from the repository root.
+- Verified FastAPI app imports and endpoint responses without requiring a running MongoDB instance.
+
+### Files changed
+1. `managers/mongodb_manager.py`
+  - Deferred automatic connection at import time when `MONGODB_URI` is not set.
+  - Logs a warning instead of raising ValueError during import.
+  - Added `connect()` method to attempt connection on demand and `is_connected` property.
+  - Collection properties use `self.db` and now raise a clear `RuntimeError` if no connection is present.
+  - `test_connection()` returns `False` if no client/db is connected and logs a warning instead of raising.
+
+2. `services/SherlockEDApi/app/main.py`
+  - Ensured the project root is added to `sys.path` in a robust way.
+  - Switched to a relative import for local `routes` (`from . import routes as app_routes`) so package imports succeed when loaded as a subpackage.
+
+3. `services/SherlockEDApi/run_backend.py`
+  - Ensured `services/SherlockEDApi` directory is on `sys.path` before importing `app.main`.
+  - Makes running `python services/SherlockEDApi/run_backend.py` robust when executed from the repo root.
+
+### Errors fixed
+1) Import-time crash from `MongoDBManager()` when `MONGODB_URI` was missing
+  - Original error:
+    ```text
+    ValueError: MONGODB_URI not found in environment variables. Please create a .env file with MONGODB_URI. See .env.example for template.
+    ```
+  - Fix: deferred connection at import-time. Now `mongo_db` is created but not connected; it logs a warning. Code that accesses DB properties will raise a `RuntimeError` with guidance to call `mongo_db.connect()` or set `MONGODB_URI`.
+
+2) `ModuleNotFoundError: No module named 'app'` when importing the API
+  - Original error happened because `services/SherlockEDApi/app/main.py` imported `app.routes` before adjusting `sys.path`.
+  - Fix: added safe `sys.path` adjustments and switched to relative import for `routes`.
+
+### Behavior: before vs after
+Before:
+- Importing `managers.mongodb_manager.mongo_db` raised `ValueError` when `MONGODB_URI` missing, causing server import to fail.
+- Running `python services/SherlockEDApi/run_backend.py` could raise `ModuleNotFoundError` depending on working directory.
+
+After:
+- Importing `mongo_db` logs a warning and `mongo_db.is_connected == False` instead of raising at import-time.
+- Server imports succeed; endpoints return responses even when Mongo is not configured.
+- Accessing DB collections without connecting raises a clear `RuntimeError`.
+
+### Verification performed
+- Imported `managers.mongodb_manager` — saw a warning and `mongo_db.is_connected == False`.
+- Imported the API module (`services.SherlockEDApi.app.main`) — succeeded.
+- Used FastAPI TestClient to call endpoints without starting a network server:
+  - `GET /health` returned `200 {"status": "healthy", "message": "API is running"}`
+  - `GET /` returned `200 {"message": "Exam System API", "version": "1.0.0"}`
+
+### Reproduction commands (PowerShell)
+Run a syntax check across the repo:
+```powershell
+C:/Users/hp/ai_tutor_task/aitutor/.venv/Scripts/python.exe -m compileall -q .
+```
+
+Start the backend (runs uvicorn):
+```powershell
+C:/Users/hp/ai_tutor_task/aitutor/.venv/Scripts/python.exe services/SherlockEDApi/run_backend.py
+```
+
+Test `/health` endpoint (after starting the server):
+```powershell
+# after starting the server on default port 8001
+Invoke-RestMethod -Uri http://127.0.0.1:8001/health
+```
+
+Quick smoke-check without starting a network server (uses TestClient):
+```powershell
+C:/Users/hp/ai_tutor_task/aitutor/.venv/Scripts/python.exe - <<'PY'
+from services.SherlockEDApi.app import main as api_main
+from fastapi.testclient import TestClient
+c = TestClient(api_main.app)
+print('health:', c.get('/health').status_code, c.get('/health').json())
+print('root :', c.get('/').status_code, c.get('/').json())
+PY
+```
+
+### How to enable MongoDB-dependent code
+- Create a `.env` at the repo root (or set env var) with:
+```text
+MONGODB_URI=mongodb://<user>:<password>@<host>:<port>/
+MONGODB_DB_NAME=ai_tutor
+```
+- Or call `mongo_db.connect()` early in startup code after loading environment variables:
+```python
+from managers.mongodb_manager import mongo_db
+mongo_db.connect()  # will raise if connection fails
+```
+
+### Notes & next steps
+- Accessing a collection without connecting raises a `RuntimeError` with an actionable message. This is intentional and clearer than failing at import time.
+- Suggested follow-ups (I can implement on request):
+  1. Add DB connectivity status to `/health`.
+  2. Add an env var to `run_backend.py` to force fail-fast DB connect for production.
+  3. Add unit tests for `MongoDBManager` (using mocks for `pymongo`).
+
+---
+
+
 ## Frontend
 
 The frontend is a React application built with TypeScript, Vite, and Tailwind CSS.
